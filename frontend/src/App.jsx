@@ -25,6 +25,8 @@ function App() {
   const [trackingError, setTrackingError] = useState('')
   const [trackedComplaint, setTrackedComplaint] = useState(null)
 
+  const [accountMode, setAccountMode] = useState('login')
+  const [fullName, setFullName] = useState('')
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
   const [csrfToken, setCsrfToken] = useState(null)
   const [account, setAccount] = useState(null)
@@ -62,7 +64,7 @@ function App() {
     return token
   }
 
-  function handleChange(event) {
+  function handleComplaintChange(event) {
     setForm((currentForm) => ({
       ...currentForm,
       [event.target.name]: event.target.value,
@@ -162,6 +164,43 @@ function App() {
     }
   }
 
+  async function handleRegister(event) {
+    event.preventDefault()
+    setAuthBusy(true)
+    setAuthMessage('')
+
+    try {
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: loginForm.email.trim(),
+          password: loginForm.password,
+        }),
+      })
+
+      if (response.status === 409) {
+        setAuthMessage('An account with that email already exists. Try signing in instead.')
+        return
+      }
+
+      if (!response.ok) {
+        setAuthMessage('Registration failed. Check the details and make sure your password has at least 12 characters.')
+        return
+      }
+
+      setLoginForm((current) => ({ ...current, password: '' }))
+      setFullName('')
+      setAccountMode('login')
+      setAuthMessage('Account created. Sign in with your email and password.')
+    } catch {
+      setAuthMessage('Unable to create your account. Check that the backend is running and try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
   async function handleLogout() {
     setAuthBusy(true)
     setAuthMessage('')
@@ -203,35 +242,70 @@ function App() {
             </button>
           </div>
         ) : (
-          <form onSubmit={handleLogin}>
-            <label>
-              Email
-              <input
-                type="email"
-                value={loginForm.email}
-                onChange={(event) =>
-                  setLoginForm((current) => ({ ...current, email: event.target.value }))
-                }
-                required
-              />
-            </label>
+          <>
+            <form onSubmit={accountMode === 'login' ? handleLogin : handleRegister}>
+              {accountMode === 'register' && (
+                <label>
+                  Full name
+                  <input
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    maxLength={100}
+                    required
+                  />
+                </label>
+              )}
 
-            <label>
-              Password
-              <input
-                type="password"
-                value={loginForm.password}
-                onChange={(event) =>
-                  setLoginForm((current) => ({ ...current, password: event.target.value }))
-                }
-                required
-              />
-            </label>
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={loginForm.email}
+                  onChange={(event) =>
+                    setLoginForm((current) => ({ ...current, email: event.target.value }))
+                  }
+                  required
+                />
+              </label>
 
-            <button type="submit" disabled={authBusy}>
-              {authBusy ? 'Signing in...' : 'Sign in'}
-            </button>
-          </form>
+              <label>
+                Password
+                <input
+                  type="password"
+                  value={loginForm.password}
+                  onChange={(event) =>
+                    setLoginForm((current) => ({ ...current, password: event.target.value }))
+                  }
+                  minLength={accountMode === 'register' ? 12 : undefined}
+                  maxLength={72}
+                  required
+                />
+              </label>
+
+              <button type="submit" disabled={authBusy}>
+                {authBusy
+                  ? 'Please wait...'
+                  : accountMode === 'login'
+                    ? 'Sign in'
+                    : 'Create account'}
+              </button>
+            </form>
+
+            <p>
+              {accountMode === 'login'
+                ? 'New citizen?'
+                : 'Already have an account?'}{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMode(accountMode === 'login' ? 'register' : 'login')
+                  setAuthMessage('')
+                }}
+              >
+                {accountMode === 'login' ? 'Create account' : 'Sign in'}
+              </button>
+            </p>
+          </>
         )}
 
         {authMessage && <p role="status">{authMessage}</p>}
@@ -245,7 +319,7 @@ function App() {
             <input
               name="title"
               value={form.title}
-              onChange={handleChange}
+              onChange={handleComplaintChange}
               maxLength={120}
               required
             />
@@ -256,7 +330,7 @@ function App() {
             <textarea
               name="description"
               value={form.description}
-              onChange={handleChange}
+              onChange={handleComplaintChange}
               maxLength={5000}
               rows={5}
               required
@@ -265,7 +339,12 @@ function App() {
 
           <label>
             Category
-            <select name="category" value={form.category} onChange={handleChange} required>
+            <select
+              name="category"
+              value={form.category}
+              onChange={handleComplaintChange}
+              required
+            >
               <option value="">Select a category</option>
               {categories.map((category) => (
                 <option key={category} value={category}>{category}</option>
