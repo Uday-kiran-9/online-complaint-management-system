@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 const categories = [
@@ -25,6 +25,43 @@ function App() {
   const [trackingError, setTrackingError] = useState('')
   const [trackedComplaint, setTrackedComplaint] = useState(null)
 
+  const [loginForm, setLoginForm] = useState({ email: '', password: '' })
+  const [csrfToken, setCsrfToken] = useState(null)
+  const [account, setAccount] = useState(null)
+  const [authBusy, setAuthBusy] = useState(false)
+  const [authMessage, setAuthMessage] = useState('')
+
+  useEffect(() => {
+    async function loadSession() {
+      try {
+        const csrfResponse = await fetch('/api/auth/csrf')
+        if (csrfResponse.ok) {
+          setCsrfToken(await csrfResponse.json())
+        }
+
+        const accountResponse = await fetch('/api/auth/me')
+        if (accountResponse.ok) {
+          setAccount(await accountResponse.json())
+        }
+      } catch {
+        setAuthMessage('Unable to check login status. Check that the backend is running.')
+      }
+    }
+
+    loadSession()
+  }, [])
+
+  async function refreshCsrfToken() {
+    const response = await fetch('/api/auth/csrf')
+    if (!response.ok) {
+      throw new Error('Could not get security token')
+    }
+
+    const token = await response.json()
+    setCsrfToken(token)
+    return token
+  }
+
   function handleChange(event) {
     setForm((currentForm) => ({
       ...currentForm,
@@ -41,9 +78,7 @@ function App() {
     try {
       const response = await fetch('/api/complaints', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       })
 
@@ -81,8 +116,7 @@ function App() {
         throw new Error('Could not look up complaint')
       }
 
-      const complaint = await response.json()
-      setTrackedComplaint(complaint)
+      setTrackedComplaint(await response.json())
     } catch {
       setTrackingError('Unable to look up the complaint. Check that the backend is running and try again.')
     } finally {
@@ -90,9 +124,118 @@ function App() {
     }
   }
 
+  async function handleLogin(event) {
+    event.preventDefault()
+    setAuthBusy(true)
+    setAuthMessage('')
+
+    try {
+      const token = csrfToken || await refreshCsrfToken()
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          [token.headerName]: token.token,
+        },
+        body: new URLSearchParams(loginForm),
+      })
+
+      if (!response.ok) {
+        setAuthMessage('Login failed. Check your email and password, then try again.')
+        return
+      }
+
+      await refreshCsrfToken()
+
+      const accountResponse = await fetch('/api/auth/me')
+      if (!accountResponse.ok) {
+        throw new Error('Could not load account')
+      }
+
+      setAccount(await accountResponse.json())
+      setLoginForm({ email: '', password: '' })
+      setAuthMessage('You are signed in.')
+    } catch {
+      setAuthMessage('Unable to sign in. Check that the backend is running and try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
+  async function handleLogout() {
+    setAuthBusy(true)
+    setAuthMessage('')
+
+    try {
+      const token = csrfToken || await refreshCsrfToken()
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { [token.headerName]: token.token },
+      })
+
+      if (!response.ok) {
+        throw new Error('Logout failed')
+      }
+
+      setAccount(null)
+      await refreshCsrfToken()
+      setAuthMessage('You are signed out.')
+    } catch {
+      setAuthMessage('Unable to sign out. Please try again.')
+    } finally {
+      setAuthBusy(false)
+    }
+  }
+
   return (
     <main>
       <h1>Online Complaint Management System</h1>
+
+      <section>
+        <h2>Citizen account</h2>
+
+        {account ? (
+          <div>
+            <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
+            <p>Role: {account.role}</p>
+            <button type="button" onClick={handleLogout} disabled={authBusy}>
+              {authBusy ? 'Please wait...' : 'Sign out'}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={handleLogin}>
+            <label>
+              Email
+              <input
+                type="email"
+                value={loginForm.email}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, email: event.target.value }))
+                }
+                required
+              />
+            </label>
+
+            <label>
+              Password
+              <input
+                type="password"
+                value={loginForm.password}
+                onChange={(event) =>
+                  setLoginForm((current) => ({ ...current, password: event.target.value }))
+                }
+                required
+              />
+            </label>
+
+            <button type="submit" disabled={authBusy}>
+              {authBusy ? 'Signing in...' : 'Sign in'}
+            </button>
+          </form>
+        )}
+
+        {authMessage && <p role="status">{authMessage}</p>}
+      </section>
 
       <section>
         <h2>Submit a complaint</h2>
@@ -122,17 +265,10 @@ function App() {
 
           <label>
             Category
-            <select
-              name="category"
-              value={form.category}
-              onChange={handleChange}
-              required
-            >
+            <select name="category" value={form.category} onChange={handleChange} required>
               <option value="">Select a category</option>
               {categories.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
+                <option key={category} value={category}>{category}</option>
               ))}
             </select>
           </label>
