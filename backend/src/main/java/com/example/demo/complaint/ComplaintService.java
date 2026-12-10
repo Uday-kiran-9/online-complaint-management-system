@@ -3,6 +3,7 @@ package com.example.demo.complaint;
 import com.example.demo.complaint.repository.ComplaintRepository;
 import org.springframework.stereotype.Service;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ComplaintService {
@@ -27,5 +28,8 @@ public class ComplaintService {
 
     public List<Complaint> getAllComplaints() {
         return complaintRepository.findAll();
+    }
+    public Optional<Complaint> findByTrackingNumber(String trackingNumber) {
+        return complaintRepository.findByTrackingNumber(trackingNumber);
     }
 }
