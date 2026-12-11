@@ -1,6 +1,5 @@
 package com.example.demo.user;
 
-import com.example.demo.user.Role;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -31,6 +30,9 @@ public class User {
     @Column(nullable = false, length = 20)
     private Role role;
 
+    @Column(length = 100)
+    private String department;
+
     protected User() {
     }
 
@@ -59,5 +61,13 @@ public class User {
 
     public Role getRole() {
         return role;
+    }
+
+    public String getDepartment() {
+        return department;
+    }
+
+    public void setDepartment(String department) {
+        this.department = department;
     }
 }

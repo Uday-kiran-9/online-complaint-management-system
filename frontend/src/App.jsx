@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import AdminDashboard from './AdminDashboard'
+import OfficerDashboard from './OfficerDashboard'
 
 const categories = [
   'Roads and Transport',
@@ -82,9 +84,14 @@ function App() {
     setSubmittedComplaint(null)
 
     try {
+      const token = csrfToken || await refreshCsrfToken()
+
       const response = await fetch('/api/complaints', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          [token.headerName]: token.token,
+        },
         body: JSON.stringify(form),
       })
 
@@ -262,6 +269,46 @@ function App() {
     }
   }
 
+  if (account?.role === 'ADMIN') {
+    return (
+      <main>
+        <h1>Online Complaint Management System</h1>
+        <section>
+          <h2>Administrator account</h2>
+          <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
+          <button type="button" onClick={handleLogout} disabled={authBusy}>
+            {authBusy ? 'Please wait...' : 'Sign out'}
+          </button>
+        </section>
+
+        <AdminDashboard
+          csrfToken={csrfToken}
+          refreshCsrfToken={refreshCsrfToken}
+        />
+      </main>
+    )
+  }
+
+    if (account?.role === 'OFFICER') {
+    return (
+      <main>
+        <h1>Online Complaint Management System</h1>
+        <section>
+          <h2>Officer account</h2>
+          <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
+          <button type="button" onClick={handleLogout} disabled={authBusy}>
+            {authBusy ? 'Please wait...' : 'Sign out'}
+          </button>
+        </section>
+
+        <OfficerDashboard
+          csrfToken={csrfToken}
+          refreshCsrfToken={refreshCsrfToken}
+        />
+      </main>
+    )
+  }
+
   return (
     <main>
       <h1>Online Complaint Management System</h1>
@@ -372,61 +419,63 @@ function App() {
         {authMessage && <p role="status">{authMessage}</p>}
       </section>
 
-      <section>
-        <h2>Submit a complaint</h2>
-        <form onSubmit={handleSubmit}>
-          <label>
-            Title
-            <input
-              name="title"
-              value={form.title}
-              onChange={handleComplaintChange}
-              maxLength={120}
-              required
-            />
-          </label>
+      {account?.role === 'CITIZEN' && (
+        <section>
+          <h2>Submit a complaint</h2>
+          <form onSubmit={handleSubmit}>
+            <label>
+              Title
+              <input
+                name="title"
+                value={form.title}
+                onChange={handleComplaintChange}
+                maxLength={120}
+                required
+              />
+            </label>
 
-          <label>
-            Description
-            <textarea
-              name="description"
-              value={form.description}
-              onChange={handleComplaintChange}
-              maxLength={5000}
-              rows={5}
-              required
-            />
-          </label>
+            <label>
+              Description
+              <textarea
+                name="description"
+                value={form.description}
+                onChange={handleComplaintChange}
+                maxLength={5000}
+                rows={5}
+                required
+              />
+            </label>
 
-          <label>
-            Category
-            <select
-              name="category"
-              value={form.category}
-              onChange={handleComplaintChange}
-              required
-            >
-              <option value="">Select a category</option>
-              {categories.map((category) => (
-                <option key={category} value={category}>{category}</option>
-              ))}
-            </select>
-          </label>
+            <label>
+              Category
+              <select
+                name="category"
+                value={form.category}
+                onChange={handleComplaintChange}
+                required
+              >
+                <option value="">Select a category</option>
+                {categories.map((category) => (
+                  <option key={category} value={category}>{category}</option>
+                ))}
+              </select>
+            </label>
 
-          <button type="submit" disabled={submitting}>
-            {submitting ? 'Submitting...' : 'Submit complaint'}
-          </button>
+            <button type="submit" disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Submit complaint'}
+            </button>
 
-          {submitError && <p role="alert">{submitError}</p>}
-        </form>
+            {submitError && <p role="alert">{submitError}</p>}
+          </form>
 
-        {submittedComplaint && (
-          <p role="status">
-            Complaint submitted. Save your tracking number:{' '}
-            <strong>{submittedComplaint.trackingNumber}</strong>
-          </p>
-        )}
-      </section>
+          {submittedComplaint && (
+            <p role="status">
+              Complaint submitted. Save your tracking number:{' '}
+              <strong>{submittedComplaint.trackingNumber}</strong>
+            </p>
+          )}
+        </section>
+      )}
 
       <section>
         <h2>Track a complaint</h2>

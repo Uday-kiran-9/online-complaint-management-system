@@ -49,6 +49,10 @@ public class Complaint {
     @JoinColumn(name = "citizen_id")
     private User citizen;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_officer_id")
+    private User assignedOfficer;
+
     protected Complaint() {
     }
 
@@ -119,5 +123,14 @@ public class Complaint {
 
     public void setCitizen(User citizen) {
         this.citizen = citizen;
+    }
+
+    @JsonIgnore
+    public User getAssignedOfficer() {
+        return assignedOfficer;
+    }
+
+    public void setAssignedOfficer(User assignedOfficer) {
+        this.assignedOfficer = assignedOfficer;
     }
 }

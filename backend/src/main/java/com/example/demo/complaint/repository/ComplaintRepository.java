@@ -10,4 +10,6 @@ public interface ComplaintRepository extends JpaRepository<Complaint, Long> {
     Optional<Complaint> findByTrackingNumber(String trackingNumber);
 
     List<Complaint> findByCitizen_IdOrderBySubmittedAtDesc(Long citizenId);
+
+    List<Complaint> findByAssignedOfficer_IdOrderBySubmittedAtAsc(Long officerId);
 }
