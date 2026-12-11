@@ -131,13 +131,13 @@ function AdminDashboard({ csrfToken, refreshCsrfToken }) {
   }
 
   return (
-    <section>
+    <section id="admin-dashboard">
       <h2>Admin dashboard</h2>
 
       {error && <p role="alert">{error}</p>}
       {message && <p role="status">{message}</p>}
 
-      <h3>Create department officer</h3>
+      <h3 id="admin-officers">Create department officer</h3>
       <form onSubmit={handleCreateOfficer}>
         <label>
           Full name
@@ -212,7 +212,7 @@ function AdminDashboard({ csrfToken, refreshCsrfToken }) {
         ))
       )}
 
-      <h3>All complaints</h3>
+      <h3 id="admin-complaints">All complaints</h3>
       {loading ? (
         <p>Loading complaints...</p>
       ) : complaints.length === 0 ? (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import AdminDashboard from './AdminDashboard'
 import OfficerDashboard from './OfficerDashboard'
+import PortalShell from './PortalShell'
 
 const categories = [
   'Roads and Transport',
@@ -10,6 +11,28 @@ const categories = [
   'Sanitation',
   'Public Safety',
   'Other',
+]
+
+const publicNavigation = [
+  { href: '#account', label: 'Sign in or register' },
+  { href: '#track-complaint', label: 'Track a complaint' },
+]
+
+const citizenNavigation = [
+  { href: '#citizen-dashboard', label: 'Dashboard' },
+  { href: '#submit-complaint', label: 'Submit complaint' },
+  { href: '#my-complaints', label: 'My complaints' },
+  { href: '#track-complaint', label: 'Track complaint' },
+]
+
+const adminNavigation = [
+  { href: '#admin-overview', label: 'Overview' },
+  { href: '#admin-officers', label: 'Officers' },
+  { href: '#admin-complaints', label: 'Complaints' },
+]
+
+const officerNavigation = [
+  { href: '#officer-queue', label: 'Assigned complaints' },
 ]
 
 function App() {
@@ -271,156 +294,79 @@ function App() {
 
   if (account?.role === 'ADMIN') {
     return (
-      <main>
-        <h1>Online Complaint Management System</h1>
-        <section>
-          <h2>Administrator account</h2>
-          <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
-          <button type="button" onClick={handleLogout} disabled={authBusy}>
-            {authBusy ? 'Please wait...' : 'Sign out'}
-          </button>
-        </section>
-
-        <AdminDashboard
-          csrfToken={csrfToken}
-          refreshCsrfToken={refreshCsrfToken}
-        />
-      </main>
+      <PortalShell
+        account={account}
+        navigation={adminNavigation}
+        onLogout={handleLogout}
+        authBusy={authBusy}
+      >
+        <div id="admin-overview">
+          <AdminDashboard
+            csrfToken={csrfToken}
+            refreshCsrfToken={refreshCsrfToken}
+          />
+        </div>
+      </PortalShell>
     )
   }
 
-    if (account?.role === 'OFFICER') {
+  if (account?.role === 'OFFICER') {
     return (
-      <main>
-        <h1>Online Complaint Management System</h1>
-        <section>
-          <h2>Officer account</h2>
-          <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
-          <button type="button" onClick={handleLogout} disabled={authBusy}>
-            {authBusy ? 'Please wait...' : 'Sign out'}
-          </button>
-        </section>
-
+      <PortalShell
+        account={account}
+        navigation={officerNavigation}
+        onLogout={handleLogout}
+        authBusy={authBusy}
+      >
         <OfficerDashboard
           csrfToken={csrfToken}
           refreshCsrfToken={refreshCsrfToken}
         />
-      </main>
+      </PortalShell>
     )
   }
 
-  return (
-    <main>
-      <h1>Online Complaint Management System</h1>
+  if (account?.role === 'CITIZEN') {
+    return (
+      <PortalShell
+        account={account}
+        navigation={citizenNavigation}
+        onLogout={handleLogout}
+        authBusy={authBusy}
+      >
+        <section id="citizen-dashboard">
+          <h2>Citizen dashboard</h2>
+          <p>Welcome, {account.fullName}. Submit a complaint or review its progress below.</p>
+        </section>
 
-      <section>
-        <h2>Citizen account</h2>
+        <section id="my-complaints">
+          <h2>My complaints</h2>
+          <button
+            type="button"
+            onClick={handleLoadMyComplaints}
+            disabled={loadingMyComplaints}
+          >
+            {loadingMyComplaints ? 'Loading...' : 'Refresh my complaints'}
+          </button>
 
-        {account ? (
-          <div>
-            <p>Signed in as <strong>{account.fullName}</strong> ({account.email})</p>
-            <p>Role: {account.role}</p>
-            <button type="button" onClick={handleLogout} disabled={authBusy}>
-              {authBusy ? 'Please wait...' : 'Sign out'}
-            </button>
+          {myComplaintsError && <p role="alert">{myComplaintsError}</p>}
 
-            <div>
-              <h3>My complaints</h3>
-              <button
-                type="button"
-                onClick={handleLoadMyComplaints}
-                disabled={loadingMyComplaints}
-              >
-                {loadingMyComplaints ? 'Loading...' : 'Load my complaints'}
-              </button>
+          {myComplaints.length === 0 && !myComplaintsError && (
+            <p>Your complaints will appear here when you load them.</p>
+          )}
 
-              {myComplaintsError && <p role="alert">{myComplaintsError}</p>}
+          {myComplaints.map((complaint) => (
+            <article key={complaint.id}>
+              <h3>{complaint.title}</h3>
+              <p><strong>Status:</strong> {complaint.status}</p>
+              <p><strong>Category:</strong> {complaint.category}</p>
+              <p><strong>Tracking number:</strong> {complaint.trackingNumber}</p>
+              <p>{complaint.description}</p>
+            </article>
+          ))}
+        </section>
 
-              {myComplaints.length === 0 && !myComplaintsError && (
-                <p>Your complaints will appear here when you load them.</p>
-              )}
-
-              {myComplaints.map((complaint) => (
-                <article key={complaint.id}>
-                  <h4>{complaint.title}</h4>
-                  <p><strong>Status:</strong> {complaint.status}</p>
-                  <p><strong>Category:</strong> {complaint.category}</p>
-                  <p><strong>Tracking number:</strong> {complaint.trackingNumber}</p>
-                  <p>{complaint.description}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <>
-            <form onSubmit={accountMode === 'login' ? handleLogin : handleRegister}>
-              {accountMode === 'register' && (
-                <label>
-                  Full name
-                  <input
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    maxLength={100}
-                    required
-                  />
-                </label>
-              )}
-
-              <label>
-                Email
-                <input
-                  type="email"
-                  value={loginForm.email}
-                  onChange={(event) =>
-                    setLoginForm((current) => ({ ...current, email: event.target.value }))
-                  }
-                  required
-                />
-              </label>
-
-              <label>
-                Password
-                <input
-                  type="password"
-                  value={loginForm.password}
-                  onChange={(event) =>
-                    setLoginForm((current) => ({ ...current, password: event.target.value }))
-                  }
-                  minLength={accountMode === 'register' ? 12 : undefined}
-                  maxLength={72}
-                  required
-                />
-              </label>
-
-              <button type="submit" disabled={authBusy}>
-                {authBusy
-                  ? 'Please wait...'
-                  : accountMode === 'login'
-                    ? 'Sign in'
-                    : 'Create account'}
-              </button>
-            </form>
-
-            <p>
-              {accountMode === 'login' ? 'New citizen?' : 'Already have an account?'}{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountMode(accountMode === 'login' ? 'register' : 'login')
-                  setAuthMessage('')
-                }}
-              >
-                {accountMode === 'login' ? 'Create account' : 'Sign in'}
-              </button>
-            </p>
-          </>
-        )}
-
-        {authMessage && <p role="status">{authMessage}</p>}
-      </section>
-
-      {account?.role === 'CITIZEN' && (
-        <section>
+        <section id="submit-complaint">
           <h2>Submit a complaint</h2>
           <form onSubmit={handleSubmit}>
             <label>
@@ -475,10 +421,111 @@ function App() {
             </p>
           )}
         </section>
-      )}
 
-      <section>
+        <section id="track-complaint">
+          <h2>Track a complaint</h2>
+          <form onSubmit={handleTrack}>
+            <label>
+              Tracking number
+              <input
+                value={trackingNumber}
+                onChange={(event) => setTrackingNumber(event.target.value)}
+                required
+              />
+            </label>
+
+            <button type="submit" disabled={tracking}>
+              {tracking ? 'Searching...' : 'Track complaint'}
+            </button>
+          </form>
+
+          {trackingError && <p role="alert">{trackingError}</p>}
+
+          {trackedComplaint && (
+            <article>
+              <h3>{trackedComplaint.title}</h3>
+              <p><strong>Status:</strong> {trackedComplaint.status}</p>
+              <p><strong>Category:</strong> {trackedComplaint.category}</p>
+              <p>{trackedComplaint.description}</p>
+            </article>
+          )}
+        </section>
+      </PortalShell>
+    )
+  }
+
+  return (
+    <PortalShell account={null} navigation={publicNavigation}>
+      <section id="account">
+        <h2>{accountMode === 'login' ? 'Sign in to your account' : 'Create a citizen account'}</h2>
+
+        <form onSubmit={accountMode === 'login' ? handleLogin : handleRegister}>
+          {accountMode === 'register' && (
+            <label>
+              Full name
+              <input
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+                maxLength={100}
+                required
+              />
+            </label>
+          )}
+
+          <label>
+            Email
+            <input
+              type="email"
+              value={loginForm.email}
+              onChange={(event) =>
+                setLoginForm((current) => ({ ...current, email: event.target.value }))
+              }
+              required
+            />
+          </label>
+
+          <label>
+            Password
+            <input
+              type="password"
+              value={loginForm.password}
+              onChange={(event) =>
+                setLoginForm((current) => ({ ...current, password: event.target.value }))
+              }
+              minLength={accountMode === 'register' ? 12 : undefined}
+              maxLength={72}
+              required
+            />
+          </label>
+
+          <button type="submit" disabled={authBusy}>
+            {authBusy
+              ? 'Please wait...'
+              : accountMode === 'login'
+                ? 'Sign in'
+                : 'Create account'}
+          </button>
+        </form>
+
+        <p>
+          {accountMode === 'login' ? 'New citizen?' : 'Already have an account?'}{' '}
+          <button
+            type="button"
+            onClick={() => {
+              setAccountMode(accountMode === 'login' ? 'register' : 'login')
+              setAuthMessage('')
+            }}
+          >
+            {accountMode === 'login' ? 'Create account' : 'Sign in'}
+          </button>
+        </p>
+
+        {authMessage && <p role="status">{authMessage}</p>}
+      </section>
+
+      <section id="track-complaint">
         <h2>Track a complaint</h2>
+        <p>Enter the tracking number you received when submitting the complaint.</p>
         <form onSubmit={handleTrack}>
           <label>
             Tracking number
@@ -505,7 +552,7 @@ function App() {
           </article>
         )}
       </section>
-    </main>
+    </PortalShell>
   )
 }
 

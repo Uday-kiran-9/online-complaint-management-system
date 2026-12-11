@@ -77,7 +77,7 @@ function OfficerDashboard({ csrfToken, refreshCsrfToken }) {
   }
 
   return (
-    <section>
+    <section id="officer-queue">
       <h2>Officer dashboard</h2>
 
       {error && <p role="alert">{error}</p>}
