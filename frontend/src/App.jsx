@@ -25,6 +25,10 @@ function App() {
   const [trackingError, setTrackingError] = useState('')
   const [trackedComplaint, setTrackedComplaint] = useState(null)
 
+  const [myComplaints, setMyComplaints] = useState([])
+  const [loadingMyComplaints, setLoadingMyComplaints] = useState(false)
+  const [myComplaintsError, setMyComplaintsError] = useState('')
+
   const [accountMode, setAccountMode] = useState('login')
   const [fullName, setFullName] = useState('')
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })
@@ -84,6 +88,9 @@ function App() {
         body: JSON.stringify(form),
       })
 
+      if (response.status === 401) {
+        throw new Error('Please sign in before submitting a complaint.')
+      }
       if (!response.ok) {
         throw new Error('Could not submit complaint')
       }
@@ -92,8 +99,13 @@ function App() {
       setSubmittedComplaint(createdComplaint)
       setTrackingNumber(createdComplaint.trackingNumber)
       setForm({ title: '', description: '', category: '' })
-    } catch {
-      setSubmitError('Unable to submit complaint. Check that the backend is running and try again.')
+      setMyComplaintsError('')
+    } catch (error) {
+      setSubmitError(
+        error.message === 'Please sign in before submitting a complaint.'
+          ? error.message
+          : 'Unable to submit complaint. Check that the backend is running and try again.',
+      )
     } finally {
       setSubmitting(false)
     }
@@ -123,6 +135,28 @@ function App() {
       setTrackingError('Unable to look up the complaint. Check that the backend is running and try again.')
     } finally {
       setTracking(false)
+    }
+  }
+
+  async function handleLoadMyComplaints() {
+    setLoadingMyComplaints(true)
+    setMyComplaintsError('')
+
+    try {
+      const response = await fetch('/api/complaints/mine')
+
+      if (response.status === 401) {
+        throw new Error('Your sign-in session has ended. Please sign in again.')
+      }
+      if (!response.ok) {
+        throw new Error('Unable to load your complaints.')
+      }
+
+      setMyComplaints(await response.json())
+    } catch (error) {
+      setMyComplaintsError(error.message)
+    } finally {
+      setLoadingMyComplaints(false)
     }
   }
 
@@ -156,6 +190,7 @@ function App() {
 
       setAccount(await accountResponse.json())
       setLoginForm({ email: '', password: '' })
+      setMyComplaints([])
       setAuthMessage('You are signed in.')
     } catch {
       setAuthMessage('Unable to sign in. Check that the backend is running and try again.')
@@ -217,6 +252,7 @@ function App() {
       }
 
       setAccount(null)
+      setMyComplaints([])
       await refreshCsrfToken()
       setAuthMessage('You are signed out.')
     } catch {
@@ -240,6 +276,33 @@ function App() {
             <button type="button" onClick={handleLogout} disabled={authBusy}>
               {authBusy ? 'Please wait...' : 'Sign out'}
             </button>
+
+            <div>
+              <h3>My complaints</h3>
+              <button
+                type="button"
+                onClick={handleLoadMyComplaints}
+                disabled={loadingMyComplaints}
+              >
+                {loadingMyComplaints ? 'Loading...' : 'Load my complaints'}
+              </button>
+
+              {myComplaintsError && <p role="alert">{myComplaintsError}</p>}
+
+              {myComplaints.length === 0 && !myComplaintsError && (
+                <p>Your complaints will appear here when you load them.</p>
+              )}
+
+              {myComplaints.map((complaint) => (
+                <article key={complaint.id}>
+                  <h4>{complaint.title}</h4>
+                  <p><strong>Status:</strong> {complaint.status}</p>
+                  <p><strong>Category:</strong> {complaint.category}</p>
+                  <p><strong>Tracking number:</strong> {complaint.trackingNumber}</p>
+                  <p>{complaint.description}</p>
+                </article>
+              ))}
+            </div>
           </div>
         ) : (
           <>
@@ -292,9 +355,7 @@ function App() {
             </form>
 
             <p>
-              {accountMode === 'login'
-                ? 'New citizen?'
-                : 'Already have an account?'}{' '}
+              {accountMode === 'login' ? 'New citizen?' : 'Already have an account?'}{' '}
               <button
                 type="button"
                 onClick={() => {

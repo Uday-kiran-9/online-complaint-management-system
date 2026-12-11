@@ -4,7 +4,10 @@ import com.example.demo.complaint.Complaint;
 import com.example.demo.complaint.ComplaintService;
 import com.example.demo.complaint.dto.CreateComplaintRequest;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,13 +30,38 @@ public class ComplaintController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Complaint createComplaint(
-            @Valid @RequestBody CreateComplaintRequest request
+            @Valid @RequestBody CreateComplaintRequest request,
+            Authentication authentication
     ) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Sign in before submitting a complaint"
+            );
+        }
+
         return complaintService.createComplaint(
                 request.title(),
                 request.description(),
-                request.category()
+                request.category(),
+                authentication.getName()
         );
+    }
+
+    @GetMapping("/mine")
+    public List<Complaint> getMyComplaints(Authentication authentication) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Sign in to view your complaints"
+            );
+        }
+
+        return complaintService.getComplaintsForCitizen(authentication.getName());
     }
 
     @GetMapping("/track/{trackingNumber}")
