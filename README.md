@@ -105,4 +105,3 @@ An officer's department must match the complaint category:
 
 
 
-So take a look at the above one. So this is what I need to paste it in README file, right?
